@@ -1,0 +1,99 @@
+// Variables for simulating AC signal
+const int ledPin = 13;  // Built-in LED pin on Arduino
+float simulatedAC[100]; // Array to store a simulated sine wave signal
+float noisySignal[100]; // Array to store the noisy signal
+float filteredSignal[100]; // Array to store the filtered signal
+const int signalLength = 100;
+float noiseLevel = 0.5;  // Increased noise amplitude for better visibility
+int frequency = 5;       // Frequency of the sine wave
+
+// Variables for timing and FIR filter
+int sampleRate = 20;  // In milliseconds
+const int filterOrder = 5;  // FIR filter order
+float firCoefficients[filterOrder] = {0.2, 0.2, 0.2, 0.2, 0.2}; // FIR coefficients for moving average filter
+
+// Function to generate a simulated sine wave
+void generateACSignal() {
+  for (int i = 0; i < signalLength; i++) {
+    simulatedAC[i] = (sin(2 * PI * frequency * i / signalLength) + 1) / 2; // Generate sine wave
+  }
+}
+
+// Function to add random noise to the signal
+void addNoise() {
+  for (int i = 0; i < signalLength; i++) {
+    noisySignal[i] = simulatedAC[i] + (random(-200, 200) / 1000.0) * noiseLevel; // Add more visible noise
+  }
+}
+
+// Function to apply an FIR filter to the noisy signal
+void applyFIRFilter() {
+  for (int i = filterOrder; i < signalLength; i++) {
+    float sum = 0;
+    // Apply FIR filter by summing the weighted input values
+    for (int j = 0; j < filterOrder; j++) {
+      sum += firCoefficients[j] * noisySignal[i - j];
+    }
+    filteredSignal[i] = sum;
+  }
+}
+
+// Setup function to initialize the LED pin and generate the initial signal
+void setup() {
+  pinMode(ledPin, OUTPUT);
+  Serial.begin(9600); // Start serial communication
+
+  // Generate the initial sine wave
+  generateACSignal();
+}
+
+void loop() {
+  // Step 1: Show the clean sine wave (Original signal)
+  generateACSignal(); // Regenerate the sine wave
+  for (int i = 0; i < signalLength; i++) {
+    digitalWrite(ledPin, HIGH); // LED solid ON for Original signal
+    
+    // Print values for plotting and monitor with labels
+    Serial.print(simulatedAC[i]);   // Original signal
+    Serial.print(",0,0");           // Noisy and Filtered signals are zeros for now
+    Serial.println();               // Move to the next line
+
+    delay(sampleRate);
+  }
+
+  delay(2000); // Wait 2 seconds
+
+  // Step 2: Add noise and show the noisy signal
+  addNoise(); // Add noise to the signal
+  for (int i = 0; i < signalLength; i++) {
+    digitalWrite(ledPin, (i % 2) == 0 ? HIGH : LOW); // LED blinking for Noisy signal
+    
+    // Print values for plotting and monitor with labels
+    Serial.print(","); // Placeholder for Original
+    Serial.print(noisySignal[i] + 1);   // Noisy signal (with offset)
+    Serial.print(",0");             // Filtered signal is zero for now
+    Serial.println();               // Move to the next line
+
+    delay(sampleRate);
+  }
+
+  delay(2000); // Wait 2 seconds
+
+  // Step 3: Apply FIR filter and show the filtered signal
+  applyFIRFilter(); // Filter the noisy signal
+  for (int i = 0; i < signalLength; i++) {
+    digitalWrite(ledPin, HIGH); // LED solid ON for Filtered signal
+    
+    // Print values for plotting and monitor with labels
+    Serial.print(simulatedAC[i]);   // Original signal
+    Serial.print(",");
+    Serial.print(noisySignal[i] + 1);   // Noisy signal (with offset)
+    Serial.print(",");
+    Serial.println(filteredSignal[i] - 1);  // Filtered signal (with offset)
+
+    delay(sampleRate);
+  }
+
+  digitalWrite(ledPin, LOW); // Turn off the LED before restarting
+  delay(2000); // Wait 2 seconds before restarting the process
+}
